@@ -1,0 +1,49 @@
+# uv environment for the BioGLiNER patent-description run.
+#
+# The nine pins below mirror the README ("torch==2.6.0" from the cu124 index) and
+# requirements.txt as of commit 5b7e292. code/score.py refuses to run unless
+# gliner is 0.2.28 and transformers is 5.13.1, so do not loosen them. If
+# requirements.txt changes upstream, update these pins and run `uv lock`.
+#
+# Install exactly what uv.lock records, from the checkout. The two exports keep
+# uv's package cache and its Python download inside the checkout, off $HOME:
+#   export UV_CACHE_DIR="$PWD/.uv-cache" UV_PYTHON_INSTALL_DIR="$PWD/.uv-python"
+#   uv sync --locked
+#   source .venv/bin/activate
+# This replaces the README's `python3 -m venv` and `pip install` lines. Use
+# `uv pip check` in place of `python -m pip check`; uv environments have no pip.
+
+[project]
+name = "patent-description-biogliner"
+version = "0.0.0"
+description = "BioGLiNER entity scores on C15 patent descriptions (environment only)"
+requires-python = "==3.13.*"  # Helix ran 3.13.1; build_year.py needs >=3.11
+dependencies = [
+    "torch==2.6.0",
+    "gliner==0.2.28",
+    "transformers==5.13.1",
+    "huggingface_hub==1.30.0",
+    "tokenizers==0.22.2",
+    "safetensors==0.8.0",
+    "sentencepiece==0.2.2",
+    "pyarrow==25.0.1",
+    "PyYAML==6.0.3",
+]
+
+[tool.uv]
+# Scripts are run from the checkout; there is nothing to build or install.
+package = false
+# Lock only the cluster (Linux x86-64, CUDA) and a laptop for the CPU unit tests.
+environments = [
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "sys_platform == 'darwin' and platform_machine == 'arm64'",
+]
+
+# README: pip install 'torch==2.6.0' --index-url https://download.pytorch.org/whl/cu124
+[[tool.uv.index]]
+name = "pytorch-cu124"
+url = "https://download.pytorch.org/whl/cu124"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu124", marker = "sys_platform == 'linux'" }]
