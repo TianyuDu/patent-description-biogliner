@@ -16,6 +16,7 @@ gpu=(--gres="${GRES:-gpu:1}" --mem=32G)
 if [[ -n ${CPU_PARTITION:-} ]]; then cpu+=(--partition="$CPU_PARTITION"); fi
 if [[ -n ${GPU_PARTITION:-} ]]; then gpu+=(--partition="$GPU_PARTITION"); fi
 if [[ -n ${GPU_CONSTRAINT:-} ]]; then gpu+=(--constraint="$GPU_CONSTRAINT"); fi
+if [[ -n ${GPU_CMODE:-} ]]; then gpu+=(--gpu_cmode="$GPU_CMODE"); fi
 job() {
     local response
     response=$(sbatch "${base[@]}" "$@")

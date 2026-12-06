@@ -12,7 +12,12 @@
 #   Partition   owners only, for GPU and CPU jobs. This is a side project, so
 #               nothing is submitted to the group's own athey partition.
 #   GPU cards   24 GB or more, compute capability 7.0 or higher.
-#   Requeue     --requeue --open-mode=append on every job. `owners` preempts
+#   GPU mode    --gpu_cmode=shared. Sherlock sets GPUs to Exclusive Process by
+#               default, which lets one process use a card. The scoring launcher
+#               starts up to three per card, so the others would fail at start
+#               and be rerun one after another. GPU_CMODE=exclusive restores
+#               Sherlock's default.
+#   Requeue    --requeue --open-mode=append on every job. `owners` preempts
 #               jobs; a requeued job skips its finished row groups and keeps
 #               one log. Without it, one preemption cancels the dependency chain.
 set -euo pipefail
@@ -30,13 +35,15 @@ export CPU_PARTITION="${CPU_PARTITION:-owners}"
 mem="GPU_MEM:24GB|GPU_MEM:32GB|GPU_MEM:40GB|GPU_MEM:48GB|GPU_MEM:80GB|GPU_MEM:141GB"
 cc="GPU_CC:7.0|GPU_CC:7.5|GPU_CC:8.0|GPU_CC:8.6|GPU_CC:8.9|GPU_CC:9.0"
 export GPU_CONSTRAINT="${GPU_CONSTRAINT:-($mem)&($cc)}"
+export GPU_CMODE="${GPU_CMODE:-shared}"
 export REQUEUE="${REQUEUE:-1}"
 mkdir -p logs
 
 if [[ ${1:-} == toy ]]; then
     # Same request shape as the 1976 pilot in submit.sh, but no patent text.
     job=$(sbatch --parsable --partition="$GPU_PARTITION" --gres="${GRES:-gpu:1}" \
-        --constraint="$GPU_CONSTRAINT" --cpus-per-task=2 --mem=16G --time=00:10:00 \
+        --constraint="$GPU_CONSTRAINT" --gpu_cmode="$GPU_CMODE" \
+        --cpus-per-task=2 --mem=16G --time=00:10:00 \
         --requeue --open-mode=append --job-name=toy --chdir="$PWD" --output=logs/toy_%j.out \
         --wrap "HF_HOME='$PWD/.hf-cache' HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 '$PWD/container/bin/python' -u code/toy.py")
     job=${job%%;*}
