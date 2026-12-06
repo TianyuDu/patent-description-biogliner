@@ -12,3 +12,6 @@
 !/scripts/*.sh
 !/tests/
 !/tests/*.py
+
+# Downloaded patent ZIPs (already covered by the `*` rule above; listed for clarity).
+/archives/
