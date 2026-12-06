@@ -17,7 +17,7 @@
 #               starts up to three per card, so the others would fail at start
 #               and be rerun one after another. GPU_CMODE=exclusive restores
 #               Sherlock's default.
-#   Requeue    --requeue --open-mode=append on every job. `owners` preempts
+#   Requeue     --requeue --open-mode=append on every job. `owners` preempts
 #               jobs; a requeued job skips its finished row groups and keeps
 #               one log. Without it, one preemption cancels the dependency chain.
 set -euo pipefail
