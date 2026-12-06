@@ -23,7 +23,7 @@ After [setup](#1-prepare-a-shared-workspace), run this from the checkout with th
 START_YEAR=2016 MAX_GPUS=10 bash scripts/submit.sh all
 ```
 
-**On Sherlock**, launch through [scripts/sherlock.sh](scripts/sherlock.sh) instead of calling `submit.sh` directly. It supplies the container Python, the `owners,athey` partitions, a GPU card constraint (24 GB or more) and requeue on preemption, then calls `submit.sh` with the same arguments:
+**On Sherlock**, launch through [scripts/sherlock.sh](scripts/sherlock.sh) instead of calling `submit.sh` directly. It supplies the container Python, the `owners` partition, a GPU card constraint (24 GB or more) and requeue on preemption, then calls `submit.sh` with the same arguments:
 
 ```bash
 bash scripts/sherlock.sh toy                               # the GPU toy example below, as a batch job

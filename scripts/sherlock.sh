@@ -9,7 +9,8 @@
 # What it sets. Each can be overridden from the environment:
 #   Python      container/bin/python: .venv inside the Rocky 9 image, because
 #               Sherlock's glibc 2.17 is too old for four pinned packages.
-#   Partitions  owners,athey for GPU and CPU jobs.
+#   Partition   owners only, for GPU and CPU jobs. This is a side project, so
+#               nothing is submitted to the group's own athey partition.
 #   GPU cards   24 GB or more, compute capability 7.0 or higher.
 #   Requeue     --requeue --open-mode=append on every job. `owners` preempts
 #               jobs; a requeued job skips its finished row groups and keeps
@@ -24,8 +25,8 @@ if [[ ! -f $image || ! -x .venv/bin/python ]]; then
     exit 1
 fi
 export PATH="$PWD/container/bin:$PATH"
-export GPU_PARTITION="${GPU_PARTITION:-owners,athey}"
-export CPU_PARTITION="${CPU_PARTITION:-owners,athey}"
+export GPU_PARTITION="${GPU_PARTITION:-owners}"
+export CPU_PARTITION="${CPU_PARTITION:-owners}"
 mem="GPU_MEM:24GB|GPU_MEM:32GB|GPU_MEM:40GB|GPU_MEM:48GB|GPU_MEM:80GB|GPU_MEM:141GB"
 cc="GPU_CC:7.0|GPU_CC:7.5|GPU_CC:8.0|GPU_CC:8.6|GPU_CC:8.9|GPU_CC:9.0"
 export GPU_CONSTRAINT="${GPU_CONSTRAINT:-($mem)&($cc)}"
