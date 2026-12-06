@@ -53,20 +53,25 @@ Already inside a GPU allocation? Run `python code/toy.py` directly with the same
 
 Use a Linux cluster with Slurm, CUDA-capable GPUs, and persistent shared storage visible from all nodes. Clone **on the cluster**, not on a laptop. Use a private working directory for the generated data. The 49 national description archives alone total **71.2 GB** compressed; allow substantial extra room for annual extracts, weights, and scored spans. Check the actual workspace quota as the first years finish.
 
+This checkout is the Stanford fork of [PCK1992/patent-description-biogliner](https://github.com/PCK1992/patent-description-biogliner). It adds a locked [uv](https://docs.astral.sh/uv/getting-started/installation/) environment (`pyproject.toml`, `uv.lock`, `.python-version`) and changes no scoring code. The pins are the same as `requirements.txt`, with `torch==2.6.0` from the CUDA 12.4 index.
+
 ```bash
 umask 077
-git clone https://github.com/PCK1992/patent-description-biogliner.git
+git clone https://github.com/TianyuDu/patent-description-biogliner.git
 cd patent-description-biogliner
 
-# Load a cluster Python (3.13.1 on Helix) and a compatible NVIDIA driver.
-python3 -m venv .venv
+# Needs a compatible NVIDIA driver. uv supplies Python 3.13 (Helix ran 3.13.1)
+# and installs exactly the packages recorded in uv.lock.
+# The two exports keep uv's cache and its Python inside the checkout, off $HOME.
+export UV_CACHE_DIR="$PWD/.uv-cache" UV_PYTHON_INSTALL_DIR="$PWD/.uv-python"
+uv sync --locked
 source .venv/bin/activate
-python -m pip install 'torch==2.6.0' --index-url https://download.pytorch.org/whl/cu124
-python -m pip install -r requirements.txt
-python -m pip check
+uv pip check
 python -m unittest discover -s tests
 bash scripts/prepare.sh
 ```
+
+In a later shell, only `source .venv/bin/activate` is needed before the commands below. Without uv, the original steps still work: create a Python 3.13 venv, `pip install 'torch==2.6.0' --index-url https://download.pytorch.org/whl/cu124`, then `pip install -r requirements.txt`.
 
 Prepare on an internet-enabled node. It verifies the cohort against the original ID/year digest, retrieves the public release inventory, and caches both model and label-tokenizer snapshots under `.hf-cache/`. The CPU year-build jobs download and checksum the archives lazily. **If compute nodes cannot reach Zenodo**, stage the ZIPs first on a permitted transfer node:
 
