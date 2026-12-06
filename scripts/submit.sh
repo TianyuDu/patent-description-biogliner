@@ -13,6 +13,7 @@ if [[ -n ${MAIL_TO:-} ]]; then base+=(--mail-user="$MAIL_TO" --mail-type=BEGIN,E
 if [[ -n ${REQUEUE:-} ]]; then base+=(--requeue --open-mode=append); fi
 cpu=(--cpus-per-task=2 --mem=16G)
 gpu=(--gres="${GRES:-gpu:1}" --mem=32G)
+if [[ -n ${GPUS:-} ]]; then gpu[0]="--gpus=$GPUS"; fi
 if [[ -n ${CPU_PARTITION:-} ]]; then cpu+=(--partition="$CPU_PARTITION"); fi
 if [[ -n ${GPU_PARTITION:-} ]]; then gpu+=(--partition="$GPU_PARTITION"); fi
 if [[ -n ${GPU_CONSTRAINT:-} ]]; then gpu+=(--constraint="$GPU_CONSTRAINT"); fi
