@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Run this checkout's .venv Python inside the Rocky 9 container.
+#
+# Sherlock's operating system has glibc 2.17. Four pinned packages (pyarrow,
+# onnxruntime, numpy, sentencepiece) only ship builds for glibc 2.27 or newer,
+# so the environment in .venv works only inside rocky9.sif. Put this folder
+# first on PATH instead of activating .venv:
+#   export PATH="$PWD/container/bin:$PATH"
+# scripts/submit.sh then hands this file to every Slurm job as its Python.
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+image="${BIOGLINER_IMAGE:-$root/rocky9.sif}"
+if [[ ! -f $image ]]; then
+    echo "Missing container image $image. See README step 1." >&2
+    exit 1
+fi
+args=(--bind "$root")
+# Expose the node's NVIDIA driver and GPUs when there are any.
+if command -v nvidia-smi >/dev/null 2>&1; then args+=(--nv); fi
+exec apptainer exec "${args[@]}" "$image" "$root/.venv/bin/python" "$@"

@@ -42,7 +42,7 @@ python code/cache_model.py
 
 # Slurm: add your local account/partition if required. No production jobs are submitted.
 export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
-srun --gres=gpu:1 --cpus-per-task=2 --mem=16G --time=00:10:00 .venv/bin/python code/toy.py
+srun --gres=gpu:1 --cpus-per-task=2 --mem=16G --time=00:10:00 python code/toy.py
 ```
 
 Already inside a GPU allocation? Run `python code/toy.py` directly with the same cache settings. The [toy script](code/toy.py) uses the production checkpoint, labels, thresholds and inference functions on two synthetic wheelchair descriptions: one short and one long enough to require overlapping windows. It prints the device, package versions, example spans and **`TOY PASS (cuda)`** on success. No Stanford GPU is needed to inspect the code, but a CPU pass is not a CUDA pass. For a real-patent pilot only, complete step 1 and run `bash scripts/submit.sh pilot`; this prepares 1976, not all 49 years.
@@ -60,18 +60,26 @@ umask 077
 git clone https://github.com/TianyuDu/patent-description-biogliner.git
 cd patent-description-biogliner
 
-# Needs a compatible NVIDIA driver. uv supplies Python 3.13 (Helix ran 3.13.1)
-# and installs exactly the packages recorded in uv.lock.
-# The two exports keep uv's cache and its Python inside the checkout, off $HOME.
-export UV_CACHE_DIR="$PWD/.uv-cache" UV_PYTHON_INSTALL_DIR="$PWD/.uv-python"
-uv sync --locked
-source .venv/bin/activate
-uv pip check
+# Sherlock's operating system (glibc 2.17) is too old for four pinned packages,
+# so Python runs inside a Rocky 9 container (glibc 2.34).
+export APPTAINER_CACHEDIR="$PWD/.apptainer-cache"
+apptainer pull rocky9.sif docker://rockylinux:9
+
+# Install exactly the packages recorded in uv.lock, from inside the container.
+# uv supplies Python 3.13 (Helix ran 3.13.1). Use a cache folder that uv has
+# never used outside the container, or it reuses the old system's glibc version.
+UV=$(command -v uv)
+apptainer exec -B "$PWD" -B "$(dirname "$UV")" rocky9.sif \
+  bash -c "export UV_CACHE_DIR=\$PWD/.uv-cache-container; $UV sync --locked"
+
+# Make `python` mean "this environment, in the container". Do not activate
+# .venv: it only works inside the container.
+export PATH="$PWD/container/bin:$PATH"
 python -m unittest discover -s tests
 bash scripts/prepare.sh
 ```
 
-In a later shell, only `source .venv/bin/activate` is needed before the commands below. Without uv, the original steps still work: create a Python 3.13 venv, `pip install 'torch==2.6.0' --index-url https://download.pytorch.org/whl/cu124`, then `pip install -r requirements.txt`.
+In a later shell, only the `export PATH=...` line is needed before the commands below, in place of activating a virtual environment. [container/bin/python](container/bin/python) starts `.venv/bin/python` inside `rocky9.sif` and adds GPU access on GPU nodes; `scripts/submit.sh` passes it to every Slurm job. On a cluster with glibc 2.28 or newer, no container is needed: run `uv sync --locked` and `source .venv/bin/activate`. Without uv, the original steps still work there: create a Python 3.13 venv, `pip install 'torch==2.6.0' --index-url https://download.pytorch.org/whl/cu124`, then `pip install -r requirements.txt`.
 
 Prepare on an internet-enabled node. It verifies the cohort against the original ID/year digest, retrieves the public release inventory, and caches both model and label-tokenizer snapshots under `.hf-cache/`. The CPU year-build jobs download and checksum the archives lazily. **If compute nodes cannot reach Zenodo**, stage the ZIPs first on a permitted transfer node:
 
