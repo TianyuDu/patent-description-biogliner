@@ -23,6 +23,13 @@ After [setup](#1-prepare-a-shared-workspace), run this from the checkout with th
 START_YEAR=2016 MAX_GPUS=10 bash scripts/submit.sh all
 ```
 
+**On Sherlock**, launch through [scripts/sherlock.sh](scripts/sherlock.sh) instead of calling `submit.sh` directly. It supplies the container Python, the `owners,athey` partitions, a GPU card constraint (24 GB or more) and requeue on preemption, then calls `submit.sh` with the same arguments:
+
+```bash
+bash scripts/sherlock.sh toy                               # the GPU toy example below, as a batch job
+START_YEAR=2016 MAX_GPUS=10 bash scripts/sherlock.sh all   # this handoff run
+```
+
 This scores **568,976 C15 grants from 2016 through 2024** (568,973 nonempty descriptions), in **72 production shards, numbered 320–391**. It prepares only these nine grant years plus 1976 for the short CUDA/offset check. If staging ZIPs manually, stage 1976 and 2016–2024 only. There is no GPU speed benchmark in the submission.
 
 Slurm requests **one GPU and four CPUs per production job**, up to ten simultaneous jobs. Within each job, the launcher starts **three workers per full A100 or H200**, **two per A40**, or one on other GPUs. Each worker scores different row groups; the checkpoint, offsets, labels and confidence scores use the same scorer as before. Ten A100/H200 GPUs can therefore run up to 30 workers, subject to allocation. This is not a 30-fold speedup.
