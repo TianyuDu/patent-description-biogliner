@@ -6,11 +6,13 @@
 #   START_YEAR=2016 bash scripts/sherlock.sh all  # the 2016-2024 handoff run
 #   bash scripts/sherlock.sh score                # scoring tasks and final audit only
 #   TASKS=344,350-352 bash scripts/sherlock.sh score   # rerun chosen tasks
+#   AFTER=<text audit job ID> bash scripts/sherlock.sh score   # queue behind a running text audit
 #
 # `score` is for a chain whose year tables, text audit and pilot already passed.
 # It submits no year, text-audit or pilot jobs, so it adds no short jobs, and
 # TASKS takes any Slurm array list. Use it to replace queued scoring jobs or to
-# rerun failed tasks; finished row groups are skipped either way.
+# rerun failed tasks; finished row groups are skipped either way. With AFTER,
+# scoring waits for that job to succeed and is cancelled if it fails.
 #
 # What it sets. Each can be overridden from the environment:
 #   Python      container/bin/python: .venv inside the Rocky 9 image, because
@@ -74,7 +76,9 @@ if command -v flock >/dev/null && ! flock -n logs/.flock-check true; then
 fi
 
 if [[ ${1:-} == score ]]; then
-    for receipt in original_roster_audit.json texts_years_2016_2024.json pilot/1976/PASS.json; do
+    receipts=(original_roster_audit.json pilot/1976/PASS.json)
+    if [[ -z ${AFTER:-} ]]; then receipts+=(texts_years_2016_2024.json); fi
+    for receipt in "${receipts[@]}"; do
         if [[ ! -s $receipt ]]; then
             echo "Missing $receipt. The year tables, text audit and pilot must pass first." >&2
             exit 1
@@ -91,10 +95,11 @@ if [[ ${1:-} == score ]]; then
     common=(--parsable --chdir="$PWD" --output=logs/%x_%A_%a.out --error=logs/%x_%A_%a.err
         --kill-on-invalid-dep=yes --requeue --open-mode=append)
     # The two requests below mirror the last two in scripts/submit.sh.
-    score=$(sbatch "${common[@]}" --partition="$GPU_PARTITION" -G "$GPUS" --mem=32G \
-        --constraint="$GPU_CONSTRAINT" --gpu_cmode="$GPU_CMODE" --cpus-per-task=4 \
-        --time="$GPU_TIME" --job-name=desc_score --array="${TASKS:-320-391}%$MAX_GPUS" \
-        scripts/worker.sh full 320-391)
+    request=("${common[@]}" --partition="$GPU_PARTITION" -G "$GPUS" --mem=32G
+        --constraint="$GPU_CONSTRAINT" --gpu_cmode="$GPU_CMODE" --cpus-per-task=4
+        --time="$GPU_TIME" --job-name=desc_score --array="${TASKS:-320-391}%$MAX_GPUS")
+    if [[ -n ${AFTER:-} ]]; then request+=(--dependency="afterok:$AFTER"); fi
+    score=$(sbatch "${request[@]}" scripts/worker.sh full 320-391)
     score=${score%%;*}
     audit=$(sbatch "${common[@]}" --partition="$CPU_PARTITION" --cpus-per-task=2 --mem=16G \
         --time="${AUDIT_TIME:-04:00:00}" --job-name=desc_span_audit \
