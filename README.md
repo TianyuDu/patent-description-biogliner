@@ -21,10 +21,10 @@ or override `CPU_PARTITION`, `GPU_PARTITION`, `GPU_CONSTRAINT`, `GPU_CMODE`,
 On a standard Slurm cluster without the parent checkout, use the setup in section 1
 and run `bash scripts/followup.sh both` from the prepared checkout.
 
-1. **Descriptions:** 1991-2005 and 2007-2015 (192 scoring tasks). The 1976
-   description is used for a short GPU pilot only. No production jobs cover
-   1976-1990, 2006 or 2016-2024. The two ranges have separate audit receipts.
-2. **Abstracts:** after both description ranges pass their audits, a CPU job
+1. **Descriptions:** 1991-2015 inclusive (200 scoring tasks). Score 2006 independently
+   on Stanford so we can compare the same patents with the Helix results. Do not
+   import the Helix checkpoints. The 1976 descriptions are used for a short GPU pilot only.
+2. **Abstracts:** after the description audit passes, a CPU job
    downloads and checks the [PatentsView granted abstracts](https://zenodo.org/records/15783125)
    once, builds all 49 years and verifies the roster. A separate GPU pilot must
    pass before the 392 abstract tasks start. The final CPU audit verifies every
@@ -43,15 +43,15 @@ to the abstract; manifests identify `text_field=patent_abstract`. Use the same
 **Recovery:** inspect `squeue --me` and `c15-followup/logs/`. If a dependency fails,
 later stages will not run. Once the chain has stopped, repeat the second command
 only. Completed groups are checked and skipped. Replace `both` with `abstracts`
-to submit just the abstract chain, or `descriptions` for just the two description
-ranges. If compute nodes lack internet, stage the description ZIPs as in section 1
+to submit just the abstract chain, or `descriptions` for just the 1991-2015
+description run. If compute nodes lack internet, stage the description ZIPs as in section 1
 and place the [abstract ZIP](https://zenodo.org/records/15783125/files/g_patent_abstract.tsv.zip?download=1)
 under `c15-followup/abstracts/` before submission. No manual TSV conversion is needed.
 
 **Return separately** (paths relative to `c15-followup/`):
 
-- Descriptions: `scored/`, `texts_years_1991_2005.json`, `texts_years_2007_2015.json`,
-  `scores_tasks_120_239.json` and `scores_tasks_248_319.json`.
+- Descriptions: `scored/` (including `scored/2006/`), `texts_years_1991_2015.json`
+  and `scores_tasks_120_319.json`.
 - Abstracts: `abstracts/scored/`, `abstracts/texts_complete.json` and
   `abstracts/scores_complete.json`.
 

@@ -7,18 +7,6 @@ export PYTORCH_JIT=0 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1
 unset PYTHONOPTIMIZE  # the Helix runner uses Python assertions for its audits
 py=${PYTHON:?Use submit.sh with an active virtual environment}
 case "$1" in
-    remaining-audit)
-        "$py" -u code/audit.py "$2" 120-239
-        exec "$py" -u code/audit.py "$2" 248-319 ;;
-    remaining-score)
-        if (( SLURM_ARRAY_TASK_ID >= 120 && SLURM_ARRAY_TASK_ID <= 239 )); then
-            range=120-239
-        elif (( SLURM_ARRAY_TASK_ID >= 248 && SLURM_ARRAY_TASK_ID <= 319 )); then
-            range=248-319
-        else
-            exit 2
-        fi
-        exec "$py" -u code/production.py "$SLURM_ARRAY_TASK_ID" "$range" ;;
     abstracts)
         code="$PWD/code"
         roster="$PWD/input/roster_for_thresholds.parquet"

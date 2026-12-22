@@ -121,8 +121,11 @@ class AbstractTests(unittest.TestCase):
             return calls
         calls = launch("both")
         self.assertEqual(len(calls), 9)
-        self.assertIn("--array=0,15-29,31-39%3",calls[0])
-        self.assertIn("--array=120-239,248-319%4",calls[3])
+        self.assertIn("--array=0,15-39%3",calls[0])
+        self.assertTrue(calls[1].endswith("audit texts 120-319"))
+        self.assertIn("--array=120-319%4",calls[3])
+        self.assertTrue(calls[3].endswith("full 120-319"))
+        self.assertTrue(calls[4].endswith("audit scores 120-319"))
         self.assertIn("--array=0-391%4",calls[7])
         for i, dependency in enumerate(["","1","1_0","2:3","4","5","6","7","8"]):
             if dependency:
@@ -131,14 +134,14 @@ class AbstractTests(unittest.TestCase):
         self.assertIn("--gpu_cmode=shared", calls[3])
         self.assertIn("--gpus=1", calls[7])
         self.assertNotIn("--dependency=",launch("abstracts")[0])
-        self.assertEqual(len(launch("descriptions")),5)
+        self.assertEqual(launch("descriptions"), calls[:5])
         self.assertFalse((self.root/"abstracts").exists())
         self.assertTrue((w/"abstracts/logs").is_dir())
-        for task, expected in [(120, "120-239"), (248, "248-319"), (240, None), (320, None)]:
-            result = subprocess.run(["bash","scripts/worker.sh","remaining-score"],cwd=w,
+        def worker(call, task):
+            args = call.split("scripts/worker.sh ", 1)[1].split()
+            subprocess.run(["bash","scripts/worker.sh",*args],cwd=w,check=True,
                 env=dict(env, SLURM_ARRAY_TASK_ID=str(task), PYTHON=str(self.root/"container/bin/python")))
-            if expected:
-                self.assertEqual(result.returncode,0)
-                self.assertTrue((w/"python_calls").read_text().strip().endswith(expected))
-            else:
-                self.assertNotEqual(result.returncode,0)
+            return (w/"python_calls").read_text().splitlines()[-1]
+        self.assertEqual(worker(calls[0], 30), "-u code/build_year.py 2006")
+        for task in range(240,248):
+            self.assertEqual(worker(calls[3], task), f"-u code/production.py {task} 120-319")

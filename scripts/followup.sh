@@ -56,12 +56,16 @@ if [[ $mode != abstracts ]]; then
     test -s input/zenodo_15062212.json
     mkdir -p archives years pilot
     "$PYTHON" code/roster.py
-    years=$(job "${cpu[@]}" -J c15d_years -t 07:00:00 --array=0,15-29,31-39%3 scripts/worker.sh year)
-    texts=$(job "${cpu[@]}" -J c15d_text -t 02:00:00 --dependency="afterok:$years" scripts/worker.sh remaining-audit texts)
+    # Include 2006 for an independent comparison with the Helix scores.
+    first=$((1991 - 1976))
+    last=$((2015 - 1976))
+    shards="$((first * 8))-$((last * 8 + 7))"
+    years=$(job "${cpu[@]}" -J c15d_years -t 07:00:00 --array="0,$first-$last%3" scripts/worker.sh year)
+    texts=$(job "${cpu[@]}" -J c15d_text -t 02:00:00 --dependency="afterok:$years" scripts/worker.sh audit texts "$shards")
     pilot=$(job "${gpu[@]}" -J c15d_pilot --cpus-per-task=2 -t 00:30:00 --dependency="afterok:${years}_0" scripts/worker.sh pilot)
     score=$(job "${gpu[@]}" -J c15d_score --cpus-per-task=4 -t "${GPU_TIME:-24:00:00}" \
-        --array="120-239,248-319%$cap" --dependency="afterok:$texts:$pilot" scripts/worker.sh remaining-score)
-    audit=$(job "${cpu[@]}" -J c15d_check -t 04:00:00 --dependency="afterok:$score" scripts/worker.sh remaining-audit scores)
+        --array="$shards%$cap" --dependency="afterok:$texts:$pilot" scripts/worker.sh full "$shards")
+    audit=$(job "${cpu[@]}" -J c15d_check -t 04:00:00 --dependency="afterok:$score" scripts/worker.sh audit scores "$shards")
     echo "Descriptions: build $years, text check $texts, pilot $pilot, score $score, audit $audit"
     after=(--dependency="afterok:$audit")
 fi
