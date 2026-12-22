@@ -1,4 +1,4 @@
-"""Score original description offsets using the Helix keep-all specification."""
+"""Score verbatim patent text using the Helix keep-all specification."""
 import argparse
 from collections import Counter
 import fcntl
@@ -33,12 +33,15 @@ def load_pinned(device="cuda"):
     return GLiNER.from_pretrained(path, revision=MAIN).to(device).eval()
 
 
-def signature_for(source, archive, pilot):
-    return dict(model=MODEL, revision=MAIN, source=source, source_archive=archive, pilot=pilot,
+def signature_for(source, archive, pilot, text_field=None):
+    sig = dict(model=MODEL, revision=MAIN, source=source, source_archive=archive, pilot=pilot,
                 labels_sha256=LABELS_SHA,
                 runner_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
                 backend_sha256=hashlib.sha256(Path(inference.__file__).read_bytes()).hexdigest(),
                 window_repair_sha256=hashlib.sha256(Path(window_repair.__file__).read_bytes()).hexdigest())
+    if text_field is not None:
+        sig["text_field"] = text_field
+    return sig
 
 
 def main(year, shard, nshards, pilot):
@@ -61,7 +64,8 @@ def main(year, shard, nshards, pilot):
         groups = range(shard, pf.num_row_groups, nshards)
         base = Path("scored") / str(year)
     base.mkdir(parents=True, exist_ok=True)
-    signature = signature_for(source.name, json.loads(source.with_suffix(".json").read_text())["archive_checksum"], pilot)
+    receipt = json.loads(source.with_suffix(".json").read_text())
+    signature = signature_for(source.name, receipt["archive_checksum"], pilot, receipt.get("text_field"))
     def checked(text, max_tokens, overlap, count):
         wins = inference.chunk_text(text, max_tokens, overlap, count, stats)
         finish = 0
@@ -125,7 +129,9 @@ def main(year, shard, nshards, pilot):
     if pilot:
         docs = [r for g in groups for r in json.loads((base/f"rg{g:05d}/documents.json").read_text())]
         assert len(docs) >= 6 and sum(r["spans_at_050"] for r in docs)>0
-        assert sum(json.loads((base/f"rg{g:05d}/manifest.json").read_text())["stats"].get("extra_windows",0) for g in groups)>0
+        # A representative abstract pilot can fit entirely in single windows.
+        if signature.get("text_field") != "patent_abstract":
+            assert sum(json.loads((base/f"rg{g:05d}/manifest.json").read_text())["stats"].get("extra_windows",0) for g in groups)>0
         (base/"PASS.json").write_text(json.dumps(dict(signature=signature, n=len(docs)))+"\n")
 
 

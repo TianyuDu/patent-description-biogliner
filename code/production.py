@@ -65,6 +65,10 @@ if __name__ == "__main__":
     assert roster["passed"] and roster["original_unique"]==1403822
     assert pilot["n"]>=6 and pilot["signature"]["pilot"] and pilot["signature"]["source"]=="1976.parquet"
     assert coverage["nonempty"]>0
+    assert coverage.get("text_field") == pilot["signature"].get("text_field")
+    if coverage.get("text_field") == "patent_abstract":
+        from build_abstracts import CHECKSUM
+        assert coverage["archive_checksum"] == pilot["signature"]["source_archive"] == CHECKSUM
     if (start,end)==(1976,2024):
         assert coverage["roster"]==roster["original_unique"]
     else:
