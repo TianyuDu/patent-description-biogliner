@@ -1,10 +1,70 @@
-# Score all C15 patent descriptions with BioGLiNER
+# Score C15 patent descriptions and abstracts with BioGLiNER
+
+## Stanford follow-up: remaining descriptions, then all abstracts
+
+Run these commands **from the root of the completed 2016-2024 Sherlock checkout**
+(the directory containing `container/bin/python`, `rocky9.sif`, `.venv`,
+`.hf-cache` and `input/zenodo_15062212.json`). Use shared storage with room for
+the new archives, annual text tables and scores. No merge into the old fork is needed.
+
+```bash
+git clone --depth 1 https://github.com/PCK1992/patent-description-biogliner.git c15-followup
+bash c15-followup/scripts/followup.sh both
+```
+
+The child checkout reuses the parent container, environment, cached weights and
+description download inventory. It writes all new data **inside the child**.
+The launcher uses the Sherlock `owners` partition, shared GPU mode, one GPU per
+scoring job, requeue on preemption and up to 10 GPUs. Set `MAX_GPUS` for a lower cap,
+or override `CPU_PARTITION`, `GPU_PARTITION`, `GPU_CONSTRAINT`, `GPU_CMODE`,
+`GPU_TIME`, `ABSTRACT_GPU_TIME`, `ACCOUNT` or `MAIL_TO` as needed.
+On a standard Slurm cluster without the parent checkout, use the setup in section 1
+and run `bash scripts/followup.sh both` from the prepared checkout.
+
+1. **Descriptions:** 1991-2015 inclusive (200 scoring tasks). Score 2006 independently
+   on Stanford so we can compare the same patents with the Helix results. Do not
+   import the Helix checkpoints. The 1976 descriptions are used for a short GPU pilot only.
+2. **Abstracts:** after the description audit passes, a CPU job
+   downloads and checks the [PatentsView granted abstracts](https://zenodo.org/records/15783125)
+   once, builds all 49 years and verifies the roster. A separate GPU pilot must
+   pass before the 392 abstract tasks start. The final CPU audit verifies every
+   row group. The pilot allows short texts without requiring extra windows.
+
+The importer reads `g_patent_abstract.tsv.zip` (MD5 `bb7ff59781633edb61032429a7d8f6f1`)
+as a quoted UTF-8 TSV. It matches string `patent_id` values to the bundled
+1,403,822-ID roster, uses the roster's grant years (1976-2024), rejects duplicate
+matches, and keeps missing rows (`absent`) separate from blank or null text
+(`empty`). Only verbatim `patent_abstract` is scored, without the title. For compatibility
+the annual Parquets use the scorer's internal `description_text` column and the
+span schema retains `description_part=0`. In the abstract directory offsets refer
+to the abstract; manifests identify `text_field=patent_abstract`. Use the same
+127 labels, nested and multi-label detection, and 0.10 score floor for both runs.
+
+**Recovery:** inspect `squeue --me` and `c15-followup/logs/`. If a dependency fails,
+later stages will not run. Once the chain has stopped, repeat the second command
+only. Completed groups are checked and skipped. Replace `both` with `abstracts`
+to submit just the abstract chain, or `descriptions` for just the 1991-2015
+description run. If compute nodes lack internet, stage the description ZIPs as in section 1
+and place the [abstract ZIP](https://zenodo.org/records/15783125/files/g_patent_abstract.tsv.zip?download=1)
+under `c15-followup/abstracts/` before submission. No manual TSV conversion is needed.
+
+**Return separately** (paths relative to `c15-followup/`):
+
+- Descriptions: `scored/` (including `scored/2006/`), `texts_years_1991_2015.json`
+  and `scores_tasks_120_319.json`.
+- Abstracts: `abstracts/scored/`, `abstracts/texts_complete.json` and
+  `abstracts/scores_complete.json`.
+
+Include the Git commit and pilot receipts. Keep both sets of manifests and document
+counts. Do not mix the two `scored/` trees or commit any generated data.
+
+## Original description workflow
 
 Run named-entity extraction on the detailed descriptions of **all 1,403,822 patents** in the original biomedical C15 roster (grant years **1976-2024**). The source release contains usable text for **1,402,145** patents; preserve the **1,676 absent** and **one blank** record. Do not restrict to a regression sample, years after burn-in, particular CPCs, or patents with an event.
 
 The [C15 roster](input/roster_for_thresholds.parquet) ships with the repository. It contains only patent IDs and grant years. Setup reads it directly from the checkout; no separate attachment or private account is required. Grant texts come from the [PatentsView 2024 release](https://zenodo.org/records/15062212); weights come from the [BioGLiNER biomedical bi-encoder](https://huggingface.co/Ihor/gliner-biomed-bi-large-v1.0).
 
-## Stanford handoff: 2016 onward
+### Original Stanford handoff: 2016 onward
 
 **Updating an existing run (27 November):** The scorer now handles long strings without spaces. If the checkout is in use, let the old array finish (or hold its queued jobs and let active workers finish) before pulling. From the same checkout and virtual environment:
 
@@ -125,6 +185,6 @@ The jobs survive logout. Record the job IDs printed on submission. No Stanford-s
 
 ## Measurement and verification
 
-Only the **detailed description** is scored, not claims, abstracts or titles. The public runner reuses the original Helix cohort builder, scoring loop, checkpoint format and audits, with a portable adapter to the public GLiNER API. It implements Miriam's keep-all specification: all 127 ordered UMLS prompts, nested and multi-label spans, score floor **0.10**, **1,500 subword tokens** per window and **40 words** of overlap. Repeated positions stay distinct; identical positions with the same label across windows keep the highest score. A later 0.50 analysis does not require re-encoding.
+The original `scripts/submit.sh` scores only **detailed descriptions**. The follow-up launcher also scores abstracts independently. The public runner reuses the original Helix cohort builder, scoring loop, checkpoint format and audits, with a portable adapter to the public GLiNER API. It implements Miriam's keep-all specification: all 127 ordered UMLS prompts, nested and multi-label spans, score floor **0.10**, **1,500 subword tokens** per window and **40 words** of overlap. Repeated positions stay distinct; identical positions with the same label across windows keep the highest score. A later 0.50 analysis does not require re-encoding.
 
 On a synthetic device description, the public adapter and the pinned reference extractor returned **identical span offsets, labels and scores** using the actual checkpoint on CPU: 178 span-label rows in a single window, 185 with a deliberately smaller budget forcing four overlapping windows. This tests agreement *between implementations at each budget*, not equality between window sizes. The comparison used the available local GLiNER 0.2.22 environment; production pins Helix's 0.2.28. It does not establish full-corpus parity or replace the Stanford GPU pilot.
