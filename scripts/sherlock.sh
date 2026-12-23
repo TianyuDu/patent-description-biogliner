@@ -7,7 +7,8 @@
 #   bash scripts/sherlock.sh score                # scoring tasks and final audit only
 #   TASKS=344,350-352 bash scripts/sherlock.sh score   # rerun chosen tasks
 #   AFTER=<text audit job ID> bash scripts/sherlock.sh score   # queue behind a running text audit
-#   bash scripts/sherlock.sh followup both        # 1991-2015 descriptions, then all abstracts
+#   bash scripts/sherlock.sh followup test        # second run, stage 1: preparation and pilots
+#   bash scripts/sherlock.sh followup rest        # second run, stage 2: all the scoring
 #
 # `score` is for a chain whose year tables, text audit and pilot already passed.
 # It submits no year, text-audit or pilot jobs, so it adds no short jobs, and
@@ -15,12 +16,13 @@
 # rerun failed tasks; finished row groups are skipped either way. With AFTER,
 # scoring waits for that job to succeed and is cancelled if it fails.
 #
-# `followup` runs Patrick's scripts/followup.sh (both, descriptions or abstracts)
-# from this checkout after a `git pull`. That launcher sets its Sherlock options
-# only when it runs from a clone placed inside this checkout. Started here, it
-# takes Python from PATH and every option from the environment, so this file
-# supplies them. New description results go beside the 2016-2024 ones (years/,
-# scored/); everything for the abstracts goes under abstracts/.
+# `followup` (test, then rest) is the second Stanford run: descriptions for
+# 1991-2015, then the abstracts of all years. It is started from this checkout
+# after a `git pull` and hands the settings below to
+# scripts/sherlock_followup.sh, which does the work of Patrick's
+# scripts/followup.sh in fewer, longer jobs; that file explains why and how.
+# New description results go beside the 2016-2024 ones (years/, scored/);
+# everything for the abstracts goes under abstracts/.
 #
 # What it sets. Each can be overridden from the environment:
 #   Python      container/bin/python: .venv inside the Rocky 9 image, because
@@ -42,7 +44,7 @@
 #               MAX_GPUS=10 scoring tasks at a time.
 #   Years       `all` and `production`: 2016-2024 only (tasks 320-391); earlier
 #               years are refused. `followup`: 1991-2015 (tasks 120-319) and
-#               the abstracts of all years, as fixed in scripts/followup.sh.
+#               the abstracts of all years, as in scripts/followup.sh.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 test -f code/score.py
@@ -86,9 +88,9 @@ if command -v flock >/dev/null && ! flock -n logs/.flock-check true; then
 fi
 
 if [[ ${1:-} == followup ]]; then
-    # The job chain, the task ranges and --gpus=1 are fixed in scripts/followup.sh.
+    # The job chain and the task ranges are in scripts/sherlock_followup.sh.
     shift
-    exec bash scripts/followup.sh "$@"
+    exec bash scripts/sherlock_followup.sh "$@"
 fi
 
 if [[ ${1:-} == score ]]; then
