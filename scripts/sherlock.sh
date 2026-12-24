@@ -27,9 +27,10 @@
 # What it sets. Each can be overridden from the environment:
 #   Python      container/bin/python: .venv inside the Rocky 9 image, because
 #               Sherlock's glibc 2.17 is too old for four pinned packages.
-#   Partition   owners,athey,gpu for GPU jobs: Slurm starts each job in whichever
-#               of the three can run it first. owners,athey for CPU jobs,
-#               because gpu rejects a job that requests no GPU.
+#   Partition   owners,athey for GPU and CPU jobs: Slurm starts each job in
+#               whichever of the two can run it first. The public gpu partition
+#               is left out. It rejects the 200-task scoring array
+#               (QOSMaxSubmitJobPerUserLimit) and any job that requests no GPU.
 #   GPU count   -G 1 (GPUS). Sherlock's rules for automated tools,
 #               /etc/agents/AGENTS.md, require this form for GPU jobs.
 #   GPU cards   24 GB or more, compute capability 7.0 or higher.
@@ -41,8 +42,8 @@
 #   Requeue     --requeue --open-mode=append on every job. `owners` preempts
 #               jobs; a requeued job skips its finished row groups and keeps
 #               one log. Without it, one preemption cancels the dependency chain.
-#   Limits      GPU_TIME=2-00:00:00 per scoring task (the owners and gpu
-#               maximum) and MAX_GPUS=32 scoring tasks at a time.
+#   Limits      GPU_TIME=2-00:00:00 per scoring task (the owners maximum) and
+#               MAX_GPUS=32 scoring tasks at a time.
 #   Years       `all` and `production`: 2016-2024 only (tasks 320-391); earlier
 #               years are refused. `followup`: 1991-2015 (tasks 120-319) and
 #               the abstracts of all years, as in scripts/followup.sh.
@@ -56,7 +57,7 @@ if [[ ! -f $image || ! -x .venv/bin/python ]]; then
     exit 1
 fi
 export PATH="$PWD/container/bin:$PATH"
-export GPU_PARTITION="${GPU_PARTITION:-owners,athey,gpu}"
+export GPU_PARTITION="${GPU_PARTITION:-owners,athey}"
 export CPU_PARTITION="${CPU_PARTITION:-owners,athey}"
 mem="GPU_MEM:24GB|GPU_MEM:32GB|GPU_MEM:40GB|GPU_MEM:48GB|GPU_MEM:80GB|GPU_MEM:141GB"
 cc="GPU_CC:7.0|GPU_CC:7.5|GPU_CC:8.0|GPU_CC:8.6|GPU_CC:8.9|GPU_CC:9.0"
